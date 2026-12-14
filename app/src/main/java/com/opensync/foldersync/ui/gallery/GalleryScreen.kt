@@ -912,7 +912,9 @@ private fun MediaViewer(
                 exit = fadeOut(),
                 modifier = Modifier.align(Alignment.BottomCenter).zIndex(2f)
             ) {
-                val stripState = rememberLazyListState()
+                // Opens on the current tile: scrolling there from the first one would load thumbnails all
+                // the way, just as a video that raised the bars is starting up its decoder.
+                val stripState = rememberLazyListState(initialFirstVisibleItemIndex = index)
                 val dragged by stripState.interactionSource.collectIsDraggedAsState()
                 var userScrolling by remember { mutableStateOf(false) }
                 LaunchedEffect(dragged, stripState.isScrollInProgress) {
@@ -1111,9 +1113,11 @@ private fun VideoPlayer(
     val controlsChange by rememberUpdatedState(onControlsChange)
     val isActive by rememberUpdatedState(active)
 
-    // The bars lead: the controls show and hide with them. The controls report every change as they
-    // animate (even "visible" as a hide starts), so only one that differs from what was asked and
-    // wasn't reported while asking — one the player made itself — moves the bars.
+    // The bars lead: the controls show and hide with them. A change of the controls that differs from
+    // what was asked and wasn't reported while asking — one the player made itself — moves the bars.
+    // This relies on the controls changing at once (animation_enabled is off in viewer_player.xml):
+    // media3's animated show and hide don't cancel each other and report as they go, so a video opened
+    // with the bars hidden had its controls fading in and out at once, then popping back with the bars.
     val asked = remember(uri) { ControlsAsk() }
     LaunchedEffect(playerView, chrome) {
         val v = playerView ?: return@LaunchedEffect
@@ -1149,15 +1153,22 @@ private fun VideoPlayer(
             AndroidView(
                 factory = { ctx ->
                     (LayoutInflater.from(ctx).inflate(com.opensync.foldersync.R.layout.viewer_player, null, false) as PlayerView).apply {
-                        player = exo
+                        val controls = findViewById<View>(androidx.media3.ui.R.id.exo_controller)
+                        // Before the player is set: it shows its controls right then, being paused, and the
+                        // bars have to come up with them rather than hide them first.
                         setControllerVisibilityListener(PlayerView.ControllerVisibilityListener {
                             val shown = it == View.VISIBLE
+                            if (shown && !controlsShown) { // fade in, like the bars
+                                controls?.alpha = 0f
+                                controls?.animate()?.alpha(1f)?.setDuration(200)
+                            }
                             controlsShown = shown
                             if (alive[0] && isActive && !asked.asking && shown != asked.shown) {
                                 asked.shown = shown
                                 controlsChange(shown)
                             }
                         })
+                        player = exo
                         // Touches no control took (play, the seek bar…) arrive here, on the player or on
                         // the picture (which has the player's own tap-to-toggle). Reading taps from them
                         // instead keeps the controls and the bars in step. A swipe or pinch claimed by

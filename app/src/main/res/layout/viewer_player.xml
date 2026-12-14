@@ -1,8 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The gallery viewer's video player. A TextureView (not the default SurfaceView) so the picture
-     can be pinch-zoomed by scaling its frame, while the controls stay as they are. -->
+     can be pinch-zoomed by scaling its frame, while the controls stay as they are.
+     animation_enabled must stay off: the viewer's bars follow the controls and the other way round,
+     and media3's overlapping show/hide animations make the two flicker (see VideoPlayer). -->
 <androidx.media3.ui.PlayerView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    app:animation_enabled="false"
     app:surface_type="texture_view" />
